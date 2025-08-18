@@ -7,7 +7,7 @@ const methodOverride = require("method-override");
 const session = require("express-session");
 const passport = require("passport");
 const LocalStrategy = require("passport-local");
-const { isLoggedIn } = require("./middleware/authMiddleware");
+const { isLoggedIn, isAuthor } = require("./middleware/authMiddleware");
 const path = require("path");
 const ejsMate = require("ejs-mate");
 const flash = require("connect-flash");
@@ -75,7 +75,7 @@ app.get("/new", isLoggedIn, (req, res) => {
 
 app.post("/posts", isLoggedIn, async (req, res) => {
   const { title, content } = req.body; // from form
-  const newPost = new Post({ title, content });
+  const newPost = new Post({ title, content, author: req.user._id });
   await newPost.save();
   req.flash("success", "Post created successfully!");
   res.redirect("/posts"); // go to all posts page
@@ -88,14 +88,14 @@ app.get("/posts", async (req, res) => {
 });
 
 //edit form
-app.get("/posts/:id/edit", isLoggedIn, async (req, res) => {
+app.get("/posts/:id/edit", isLoggedIn, isAuthor, async (req, res) => {
   let { id } = req.params;
   let post = await Post.findById(id);
   res.render("edit.ejs", { post });
 });
 
 //update route
-app.put("/posts/:id", isLoggedIn, async (req, res) => {
+app.put("/posts/:id", isLoggedIn, isAuthor, async (req, res) => {
   let { id } = req.params;
   let { title, content } = req.body;
   await Post.findByIdAndUpdate(id, { title, content });
@@ -104,7 +104,7 @@ app.put("/posts/:id", isLoggedIn, async (req, res) => {
 });
 
 //Delete route
-app.delete("/posts/:id", isLoggedIn, async (req, res) => {
+app.delete("/posts/:id", isLoggedIn, isAuthor, async (req, res) => {
   let { id } = req.params;
   await Post.findByIdAndDelete(id);
   req.flash("success", "Post deleted successfully!");
@@ -149,7 +149,7 @@ app.post(
   "/login",
   passport.authenticate("local", {
     failureRedirect: "/login",
-    failureFlash: true,
+    failureFlash: "Invalid username or password!",
   }),
   (req, res) => {
     req.flash("success", "Welcome back!");
